@@ -1,0 +1,691 @@
+smi SMI CT AR INV HEADEr querry(previous)
+
+
+SELECT 
+'35c09457-069c-415b-b66c-c0b55001d0c4' DeviceID,
+'Reporting 1.0' ProfileId,
+rcta.trx_number "INVOICE_NUMBER",
+case when hop.attribute1 ='Tax Invoice'
+then '0100000' 
+when hop.attribute1 ='Simplified Tax Invoice'
+then '0200000'
+when rcta.invoice_currency_code <>'SAR'
+then '0100100'
+else
+'0100000' 
+end as "INV_TYPE_NAME",
+case when rctta.type ='INV'
+then 388
+when rctta.type ='CM'
+then 381
+when rctta.type ='DM'
+then 383
+end as "INV_TYPE_CODE",			
+TO_CHAR(rcta.trx_date, 'YYYY-MM-DD') Issue_date,
+TO_CHAR(rcta.creation_date, 'HH24:MI:SS') Issue_time,
+NVL((SELECT TO_CHAR(wdd.creation_date, 'YYYY-MM-DD')
+          FROM wsh_delivery_details     wdd,
+               wsh_delivery_assignments wda,
+               wsh_new_deliveries       wnd,
+               doo_headers_all          doh,
+               doo_lines_all            dol,
+               doo_fulfill_lines_all    dof
+         WHERE wdd.source_header_number = doh.order_number
+           AND wdd.source_line_number = dol.line_number
+           AND wdd.delivery_detail_id = wda.delivery_detail_id
+           AND wda.delivery_id = wnd.delivery_id
+           AND doh.header_id = dol.header_id
+           AND dof.header_id = doh.header_id
+           AND dof.line_id = dol.line_id
+           AND doh.order_number = rcta.ct_reference
+           AND doh.org_id = rcta.org_id
+           AND ROWNUM = 1 -- to fetch any single values
+        ) ,TO_CHAR(rcta.trx_date, 'YYYY-MM-DD'))Actual_delivery_date,
+(SELECT max(TO_CHAR(wdd.creation_date,'YYYY-MM-DD'))
+          FROM wsh_delivery_details     wdd,
+               wsh_delivery_assignments wda,
+               wsh_new_deliveries       wnd,
+               doo_headers_all          doh,
+               doo_lines_all            dol,
+               doo_fulfill_lines_all    dof
+         WHERE wdd.source_header_number = doh.order_number
+           AND wdd.source_line_number = dol.line_number
+           AND wdd.delivery_detail_id = wda.delivery_detail_id
+           AND wda.delivery_id = wnd.delivery_id
+           AND doh.header_id = dol.header_id
+           AND dof.header_id = doh.header_id
+           AND dof.line_id = dol.line_id
+           AND doh.order_number = rcta.ct_reference
+           AND doh.org_id = rcta.org_id
+              -- AND dof.fulfill_line_id    = rctl.interface_line_attribute5 -- Commented 06 Apr 2022 to take only single value based on order number
+           AND ROWNUM = 1 -- to fetch any single values
+        ) Latest_delivery_date,
+--rcta.PREVIOUS_CUSTOMER_TRX_ID InvoiceDocumentReferenceID,
+rcta.invoice_currency_code Document_Currency_code,
+'SAR' Tax_currency_code,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_REGISTRATIONNAME'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_REGISTRATIONNAME_EN,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_REGISTRATION_NAME_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_REGISTRATIONNAME_AR,						
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_TAX_ID'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_TAX_ID,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_REG_ID'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_REG_ID,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_PARTY_OBJECT_SCHEMEID'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPPLIER_PARTY_OBJECT_SCHEMEID,									
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_PARTY_SCHEME_VAL'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPPLIER_PARTY_SCHEME_VAL,										
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_STREETNAME_EN'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_STREETNAME_EN,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_STREETNAME_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_STREETNAME_AR,				        
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_BUILDINGNUMBER_EN'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_BUILDINGNUMBER_EN,	
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_BUILDINGNUMBER_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_BUILDINGNUMBER_AR,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_ADD_STREETNAME_EN'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_ADD_STREETNAME_EN,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_ADD_STREETNAME_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_ADD_STREETNAME_AR,						
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_PLOTIDENTIFICATION_EN'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_PLOTIDENTIFICATION_EN,	
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_PLOTIDENTIFICATION_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_PLOTIDENTIFICATION_AR,				
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_CITYNAME_EN'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_CITYNAME_EN,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_CITYNAME_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_CITYNAME_AR,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_CITYSUBDIVISIONNAME_EN'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_CITYSUBDIVISIONNAME_EN,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_CITYSUBDIVISIONNAME_AR'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1))) SUPP_CITYSUBDIVISIONNAME_AR,
+--hl.Postal_code SUPP_Postalzone,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_POSTALZONE'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1)))  SUPP_Postalzone,
+(SELECT 
+ FLV.Tag
+FROM 
+    fnd_lookup_types FLT,
+    fnd_lookup_values FLV
+WHERE 
+    FLT.lookup_type = 'SMI_SELLER_DETAIL_NEW'
+    AND FLT.lookup_type = FLV.lookup_type
+	and FLV.Description='SELLER_COUNTRYIDENTIFYCODE'
+	AND FLV.LANGUAGE = 'US'
+	and REGEXP_REPLACE(FLV.Meaning,'_.*$', '')= NVL(
+        (SELECT ATTRIBUTE_NUMBER2 
+         FROM RA_CUSTOMER_TRX_ALL ract
+         WHERE ract.customer_trx_id = rcta.customer_trx_id),
+        (SELECT dhe.ATTRIBUTE_CHAR2 
+         FROM doo_headers_all doo, doo_headers_eff_b dhe
+         WHERE doo.order_number = rcta.ct_reference
+           AND doo.header_id = dhe.header_id
+           AND dhe.context_code = 'SMI Seller Location ID'
+AND ROWNUM = 1)))  SUPP_CountryIdentificationCode,
+--Customer Information
+hp.party_name CUST_Registration_name_EN,
+hcsa.Translated_Customer_name CUST_Registration_name_AR,
+(select hop.jgzz_fiscal_code
+          from hz_organization_profiles hop
+         where hop.party_id = hp.party_id
+AND ROWNUM = 1)CUST_Company_ID,
+'VAT' CUST_TAX_ID,
+substr(hca.attribute13,0,3) CUST_schemeID,	--hca.ATTRIBUTE13
+CASE
+    WHEN SUBSTR(hca.attribute13,0,3) = 'TIN' THEN hca.ATTRIBUTE15 
+    WHEN SUBSTR(hca.attribute13,0,3) = 'CRN' THEN hca.attribute6
+    WHEN SUBSTR(hca.attribute13,0,3) = 'MOM' THEN hca.attribute16
+    WHEN SUBSTR(hca.attribute13,0,3) = 'MLS' THEN hca.attribute17
+    WHEN SUBSTR(hca.attribute13,0,3) = 'NAT' THEN hca.attribute14
+    WHEN SUBSTR(hca.attribute13,0,3) = 'IQA' THEN hca.attribute21
+    WHEN SUBSTR(hca.attribute13,0,3) = 'PAS' THEN hca.attribute22
+    WHEN SUBSTR(hca.attribute13,0,3) = 'SAG' THEN hca.attribute19
+    WHEN SUBSTR(hca.attribute13,0,3) = 'OTH' THEN hca.attribute18
+    WHEN SUBSTR(hca.attribute13,0,3) = 'GCC' THEN hca.attribute20
+END CUST_value,
+hp.Address3 CUST_STREETNAME_EN,
+hp.Address4 CUST_STREETNAME_AR,
+'' CUST_ADD_STREETNAME_EN,
+'' CUST_ADD_STREETNAME_AR,
+Hl.Building CUST_BUILDINGNUMBER_EN,
+'' CUST_BUILDINGNUMBER_AR,
+''  CUST_PlotIdentification_EN,--Hp.Address1
+''  CUST_PlotIdentification_AR,--Hp.Address2
+hp.City CUST_CityName_EN,
+Hl.ADDR_ELEMENT_ATTRIBUTE3 CUST_CityName_AR,
+--'Al Mursalat' CUST_CitySubdivisionName,
+Hl.ADDR_ELEMENT_ATTRIBUTE1 CUST_CitySubdivisionName_EN,
+Hl.ADDR_ELEMENT_ATTRIBUTE2 CUST_CitySubdivisionName_AR,
+hl.Postal_code CUST_Postalzone,
+(SELECT TERRITORY_CODE
+   FROM fnd_territories_vl ft
+  WHERE territory_code = hl.country
+AND ROWNUM = 1 )CUST_CountryIdentificationCode, 
+/*--Tax Total
+(SELECT zl.trx_currency_code
+   FROM zx_lines zl, ra_customer_trx_lines_all rctll
+  WHERE zl.trx_line_id = rctll.customer_trx_line_id
+    AND zl.trx_id = rctll.customer_trx_id
+    AND rctll.customer_trx_id = rcta.customer_trx_id
+    AND rctll.line_type ='TAX' -- to exclude tax
+AND ROWNUM = 1 
+        )TAXH_CURRENCY_ID */
+NVL((SELECT zl.trx_currency_code
+   FROM zx_lines_v zl, ra_customer_trx_lines_all rctll
+  WHERE zl.trx_line_id = rctll.customer_trx_line_id
+    AND zl.trx_id = rctll.customer_trx_id
+    AND rctll.customer_trx_id = rcta.customer_trx_id
+    AND rctll.line_type ='TAX' -- to exclude tax
+AND ROWNUM = 1 
+        ),rcta.invoice_currency_code)TAXABLEAMT_CURRENCY_ID,
+(SELECT abs(SUM(round(rctll.extended_amount,2)))
+   FROM  ra_customer_trx_lines_all rctll
+  WHERE  rctll.customer_trx_id = rcta.customer_trx_id
+    AND rctll.line_type <> 'TAX' -- to exclude tax
+--AND ROWNUM = 1 
+        )TAXABLEAMT_VALUE,
+'SAR' TAXAMOUNT_CURRENCY_ID,
+NVL((SELECT abs(round(SUM(unrounded_tax_amt),2))
+   FROM zx_lines zl, ra_customer_trx_lines_all rctll
+  WHERE zl.trx_line_id = rctll.customer_trx_line_id
+    AND zl.trx_id = rctll.customer_trx_id
+    AND rctll.customer_trx_id = rcta.customer_trx_id
+    AND rctll.line_type <> 'TAX' -- to exclude tax
+--AND ROWNUM = 1 
+        ),0)TAXAMOUNT_VALUE,
+NVL((select 
+case when
+zrb.TAX_STATUS_CODE ='STANDARD'
+then 'S'
+else 'Z'
+end  
+from zx_rates_b zrb,ra_customer_trx_lines_all rctl1
+where rctl1.line_type = 'TAX'
+and  rctl1.vat_tax_id =zrb.tax_rate_id(+)
+and rctl1.customer_trx_id =rcta.customer_trx_id
+and ROWNUM=1
+),'Z')  TAXCATE_ID,										
+NVL((SELECT zl.tax_rate
+  FROM zx_lines_v zl, ra_customer_trx_lines_all rctll
+  WHERE zl.trx_line_id = rctll.customer_trx_line_id
+    AND zl.trx_id = rctll.customer_trx_id
+    AND rctll.customer_trx_id = rcta.customer_trx_id
+AND ROWNUM = 1 ),0)TAXCATE_PERCENT,
+'VAT' TAXCATE_TAXSCHEME_ID,
+decode((select 
+case when
+zrb.TAX_STATUS_CODE ='STANDARD'
+then 'S'
+else 'Z'
+end  
+from zx_rates_b zrb,ra_customer_trx_lines_all rctl1
+where rctl1.line_type = 'TAX'
+and  rctl1.vat_tax_id =zrb.tax_rate_id(+)
+and rctl1.customer_trx_id =rcta.customer_trx_id
+and ROWNUM=1
+),'S','VATEX-SA-34-4','VATEX-SA-34-4')TAXEXEMPTION_REASONCODE,					
+decode((select 
+case when
+zrb.TAX_STATUS_CODE ='STANDARD'
+then 'S'
+else 'Z'
+end  
+from zx_rates_b zrb,ra_customer_trx_lines_all rctl1
+where rctl1.line_type = 'TAX'
+and  rctl1.vat_tax_id =zrb.tax_rate_id(+)
+and rctl1.customer_trx_id =rcta.customer_trx_id
+and ROWNUM=1
+),'S','Supply of a qualifying means of transport','Supply of a qualifying means of transport.') TAXEXEMPTION_REASON,		
+--LegalMonetoryTotal				
+rcta.invoice_currency_code LEGAL_LINEEXTAMT_CURRENCY_ID,
+(SELECT abs(SUM(rctll.extended_amount))
+        FROM ra_customer_trx_lines_all rctll
+       WHERE rctll.customer_trx_id = rcta.customer_trx_id
+	   and line_type <> 'TAX')LINEEXTAMT_VALUE,
+rcta.invoice_currency_code ALLOWTOTAMT_CURRENCY_ID,  
+'' ALLOWTOTAMT_VALUE,							
+rcta.invoice_currency_code TAXEXCLUSIVE_CURRENCY_ID, 
+(SELECT abs(SUM(Round(rctll.extended_amount,2)))
+        FROM ra_customer_trx_lines_all rctll
+       WHERE rctll.customer_trx_id = rcta.customer_trx_id
+	   and line_type <> 'TAX') TAXEXCLUSIVE_VALUE,
+rcta.invoice_currency_code TAXINCLUSIVE_CURRENCY_ID,
+(SELECT abs(SUM(Round(rctll.extended_amount,2)))
+        FROM ra_customer_trx_lines_all rctll
+        WHERE rctll.customer_trx_id = rcta.customer_trx_id)TAXINCLUSIVE_VALUE,
+'' PREPAID_CURRENCY_ID,
+'' PREPAID_VALUE,										
+'42' PAYMENTMEANSCODE,							
+'10' INSTRUCTIONNOTE,
+rcta.customer_trx_id,
+hr.NAME "BU_NAME",
+NVL(rcta.Previous_customer_trx_id,rcta.OLD_TRX_NUMBER) Billing_Reference,
+(Select rbsa.Name from RA_BATCH_SOURCES_ALL rbsa
+--ra_customer_trx_all rcta
+where rcta.Batch_source_seq_id=rbsa.batch_source_seq_id)Invoice_Source,
+NVL((SELECT zl.trx_currency_code
+   FROM zx_lines zl, ra_customer_trx_lines_all rctll
+  WHERE zl.trx_line_id = rctll.customer_trx_line_id
+    AND zl.trx_id = rctll.customer_trx_id
+    AND rctll.customer_trx_id = rcta.customer_trx_id
+    AND rctll.line_type <> 'TAX' -- to exclude tax
+AND ROWNUM = 1 
+        ),rcta.invoice_currency_code)EXP_TAXAMOUNT_CURRENCY_ID,
+NVL((Select abs(round(SUM(unrounded_tax_amt),2))
+   FROM zx_lines zl, ra_customer_trx_lines_all rctll
+  WHERE zl.trx_line_id = rctll.customer_trx_line_id
+    AND zl.trx_id = rctll.customer_trx_id
+    AND rctll.customer_trx_id = rcta.customer_trx_id
+    AND rctll.line_type <> 'TAX' -- to exclude tax
+--AND ROWNUM = 1 
+        ),0)EXP_TAXAMOUNT_VALUE,
+        -- modified on 30-10-2025 to add advance case ~ujjawal bhatia
+        
+ FROM ra_customer_trx_all       rcta,
+       ra_cust_trx_types_all     rctta,
+       hz_cust_accounts          hca,
+       hz_parties                hp,
+       hz_party_sites            hps,
+       hz_party_site_uses        hpsu,
+       hz_cust_acct_sites_all    hcsa,
+       hz_cust_site_uses_all     hcsu,
+       hz_locations              hl,
+	   hz_organization_profiles hop,
+	   hr_operating_units hr
+ WHERE hca.cust_account_id = rcta.bill_to_customer_id
+   AND hp.party_id = hca.party_id
+   AND rctta.cust_trx_type_seq_id = rcta.cust_trx_type_seq_id
+   and hop.party_id = hp.party_id
+   and rcta.org_id =hr.ORGANIZATION_ID 
+   /*
+   AND NOT EXISTS
+ (SELECT 1
+          FROM ra_customer_trx_lines_all rctll
+         WHERE rcta.customer_trx_id = rctll.customer_trx_id
+           AND rctl.customer_trx_line_id = rctll.customer_trx_line_id
+           AND rctll.description like 'QP_DISCOUNT_ADJ%'
+           AND rctll.unit_selling_price = 0)*/
+   AND hps.party_id = hp.party_id
+   AND hpsu.party_site_id = hps.party_site_id
+   AND hcsa.party_site_id = hps.party_site_id
+   AND hcsu.cust_acct_site_id = hcsa.cust_acct_site_id
+   AND rcta.bill_to_site_use_id = hcsu.site_use_id
+   AND hpsu.site_use_type = 'BILL_TO' -- only bill to locations
+   AND hcsu.site_use_code = 'BILL_TO' -- only bill to locations
+   AND hp.status = 'A' -- only active status
+   AND hps.status = 'A' -- only active status
+   AND hpsu.status = 'A' -- only active status
+   AND hcsa.status = 'A' -- only active status
+   AND hcsu.status = 'A' -- only active status
+   AND hps.location_id = hl.location_id(+)
+and rcta.trx_number <> '234010182'
+and rcta.ct_reference NOT in(select doo.order_number from 
+                                          doo_headers_all doo,doo_headers_eff_b dhe
+	   			where doo.ORDER_NUMBER = rcta.CT_REFERENCE
+				and doo.header_id= dhe.header_id
+				and dhe.CONTEXT_CODE ='Advance Receipt Details'
+				and dhe.ATTRIBUTE_CHAR1 in(select receipt_number from Ar_Cash_Receipts_All))
+      ---------------------RCTA - SO Link---------------------------------
+  -- AND dha.order_number(+) = rcta.ct_reference
+      -- to fetch is SO not available
+   --AND dha.org_id(+) = rcta.org_id -- to fetch is SO not available 
+--AND to_char(rcta.CREATION_DATE,'RRRR-MON-DD') between '2024-01-04' and '2024-01-07'
+--and rcta.attribute14 ='Y'
+--AND rcta.trx_number in ('244000582','244000583','244000584','244000585','244000586')
+and 
+((to_char(rcta.CREATION_DATE,'RRRR-MON-DD') =trunc(sysdate) 
+and rcta.COMPLETE_FLAG ='Y' 
+and rcta.attribute6 is null
+and rcta.attribute7 is null
+and rcta.attribute8 is null
+and rcta.attribute12 is NULL)
+or (
+rcta.attribute14 ='Y'
+-- or
+--(decode(rcta.attribute10,'"','',rcta.attribute10)) is not null
+and rcta.COMPLETE_FLAG ='Y'
+and rcta.attribute12 is NULL
+)) 
+ORDER BY rcta.trx_number
